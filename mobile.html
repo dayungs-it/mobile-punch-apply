@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>未刷卡申請</title>
+<style>
+:root{
+  --green:#134532;
+  --gold:#D5C78C;
+  --gold-dark:#6b5a1e;
+  --gold-bg:#f0e9c8;
+  --bg:#f2f4f7;
+  --card:#ffffff;
+  --text:#1a1a1a;
+  --sub:#888;
+  --line:#f0f0f0;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html{height:100%;}
+body{height:100%;height:100dvh;overflow:hidden;font-family:-apple-system,'PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--text);font-size:15px;}
+
+/* ── 登入畫面 ── */
+#login-screen{
+  display:flex;align-items:flex-start;justify-content:center;
+  min-height:100%;min-height:100dvh;background:var(--green);padding:40px 24px 32px;
+  overflow-y:auto;
+}
+.login-card{
+  background:#fff;border-radius:20px;padding:32px 24px;
+  width:100%;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,.2);
+}
+.login-logo{text-align:center;margin-bottom:22px;}
+.login-logo-icon{font-size:40px;margin-bottom:8px;}
+.login-title{font-size:22px;font-weight:700;color:var(--green);}
+.login-sub{font-size:15px;color:var(--sub);margin-top:4px;}
+.l-field{margin-bottom:14px;}
+.l-label{font-size:14px;color:var(--sub);margin-bottom:6px;font-weight:500;}
+.l-input{
+  width:100%;height:50px;border:1.5px solid #e0e0e0;border-radius:10px;
+  padding:0 14px;font-size:17px;color:var(--text);outline:none;font-family:inherit;
+}
+.l-input:focus{border-color:var(--green);}
+.l-btn{
+  width:100%;height:52px;border-radius:12px;border:none;
+  background:var(--green);color:#fff;font-size:18px;font-weight:600;
+  cursor:pointer;font-family:inherit;margin-top:6px;transition:opacity .12s;
+}
+.l-btn:active{opacity:.85;}
+.l-btn:disabled{opacity:.6;cursor:not-allowed;}
+.l-error{
+  margin-top:12px;padding:10px 14px;border-radius:8px;
+  background:#fce4ec;color:#c62828;font-size:15px;display:none;
+}
+
+/* ── APP 框架 ── */
+#app{display:flex;flex-direction:column;height:100%;height:100dvh;max-width:430px;margin:0 auto;position:relative;background:var(--bg);}
+
+/* ── Status Bar（只在 PWA 獨立模式顯示）── */
+.status-bar{height:calc(var(--safe-top) + 14px);background:var(--green);display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 4px;flex-shrink:0;}
+.sb-time{font-size:14px;font-weight:600;color:#fff;}
+.sb-icons{display:flex;gap:5px;align-items:center;}
+.sb-icons span{font-size:13px;color:#fff;opacity:.9;}
+@media not all and (display-mode:standalone){
+  .status-bar{display:none;}
+}
+
+/* ── Navigation Bar ── */
+.navbar{background:var(--green);padding:10px 16px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.nav-title{font-size:19px;font-weight:600;color:#fff;letter-spacing:.3px;}
+.nav-right{display:flex;align-items:center;gap:6px;}
+.nav-avatar{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;border:1.5px solid var(--gold);cursor:pointer;}
+.nav-name{font-size:14px;color:var(--gold);}
+
+/* ── 捲動內容區 ── */
+.scroll-area{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 0 calc(72px + var(--safe-bot));}
+.scroll-area::-webkit-scrollbar{display:none;}
+
+/* ── Tab Bar ── */
+.tabbar{display:flex;background:#fff;border-top:1px solid #e8e8e8;flex-shrink:0;padding-bottom:var(--safe-bot);}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 6px;cursor:pointer;position:relative;transition:all .15s;}
+.tab-icon{font-size:22px;margin-bottom:3px;line-height:1;}
+.tab-label{font-size:12px;font-weight:500;color:#aaa;letter-spacing:.3px;}
+.tab-item.active .tab-label{color:var(--green);}
+.tab-dot{position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:#e53935;border:1.5px solid #fff;display:none;}
+.tab-dot.show{display:block;}
+
+/* ── 頁面 ── */
+.page-view{display:none;}
+.page-view.active{display:block;}
+
+/* ── Loading / Error ── */
+.loading-wrap{text-align:center;padding:60px 20px;color:#bbb;}
+.loading-spinner{
+  width:32px;height:32px;border:3px solid #e0e0e0;border-top-color:var(--green);
+  border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-text{font-size:15px;}
+.error-wrap{text-align:center;padding:48px 20px;}
+.error-icon{font-size:36px;margin-bottom:10px;}
+.error-text{font-size:15px;color:#e53935;margin-bottom:16px;}
+.btn-retry{height:36px;padding:0 20px;border-radius:18px;border:1px solid var(--green);background:#fff;color:var(--green);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;}
+
+/* ── 月份區塊 ── */
+.month-section{margin-top:12px;}
+.month-header{display:flex;align-items:center;justify-content:space-between;padding:0 16px 6px;}
+.month-title{font-size:14px;font-weight:600;color:var(--green);letter-spacing:.6px;}
+.month-badge{font-size:13px;color:var(--gold-dark);background:var(--gold-bg);border-radius:8px;padding:1px 8px;}
+
+/* ── 申請卡片 ── */
+.card-wrap{padding:0 12px;margin-bottom:8px;}
+.rec-card{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.07);}
+.card-header{display:flex;align-items:center;justify-content:space-between;padding:13px 15px 8px;}
+.card-left-top{display:flex;flex-direction:column;gap:5px;}
+.card-date{font-size:18px;font-weight:600;color:var(--text);}
+.card-time-row{display:flex;align-items:center;gap:6px;}
+.card-body{padding:0 15px 10px;}
+.card-reason{font-size:15px;color:#555;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.card-footer{display:flex;align-items:center;justify-content:space-between;padding:9px 15px;border-top:1px solid var(--line);background:#fafafa;}
+.card-meta{font-size:13px;color:#bbb;}
+.card-name{font-size:14px;color:#777;font-weight:500;}
+.card-actions{display:flex;gap:6px;}
+.btn-ok-sm{height:32px;padding:0 14px;border-radius:16px;border:none;background:#2e7d32;color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;}
+.btn-ok-sm:active{opacity:.8;}
+.btn-ng-sm{height:32px;padding:0 14px;border-radius:16px;border:none;background:#fce4ec;color:#c62828;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;}
+.btn-ng-sm:active{opacity:.8;}
+
+/* ── Badge ── */
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:13px;font-weight:600;}
+.b-wait{background:#fff3e0;color:#e65100;}
+.b-appr{background:#e8f5e9;color:#2e7d32;}
+.b-rej{background:#fce4ec;color:#c62828;}
+.b-done{background:#e0f2f1;color:#00695c;}
+.b-rev{background:#eeeeee;color:#757575;}
+.b-in{background:#e3f2fd;color:#1565c0;}
+.b-out{background:#ede7f6;color:#4527a0;}
+
+/* ── 按鈕 ── */
+.btn-detail{height:30px;padding:0 12px;border-radius:15px;border:1px solid #e0e0e0;background:#fff;font-size:14px;color:#555;cursor:pointer;font-family:inherit;font-weight:500;}
+.btn-detail:active{background:#f5f5f5;}
+.empty-month{text-align:center;padding:24px 16px;color:#ccc;font-size:15px;}
+.empty-approve{text-align:center;padding:60px 20px;color:#ccc;}
+.empty-approve-icon{font-size:44px;margin-bottom:12px;}
+.empty-approve-text{font-size:16px;}
+
+/* ── 核定作業頁標題 ── */
+.approve-page-head{padding:14px 16px 6px;display:flex;align-items:center;gap:8px;}
+.approve-page-title{font-size:15px;font-weight:600;color:var(--green);letter-spacing:.5px;}
+.approve-page-badge{font-size:13px;color:var(--gold-dark);background:var(--gold-bg);border-radius:8px;padding:1px 8px;}
+
+/* ── FAB ── */
+.fab{position:fixed;bottom:calc(72px + var(--safe-bot) + 16px);right:20px;width:54px;height:54px;border-radius:27px;background:var(--green);color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(19,69,50,.4);cursor:pointer;border:none;z-index:50;transition:transform .12s;}
+.fab:active{transform:scale(.9);}
+.fab.hidden{display:none;}
+
+/* ── 遮罩 ── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:flex-end;justify-content:center;}
+.overlay.open{display:flex;}
+
+/* ── Bottom Sheet ── */
+.sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:430px;max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:var(--safe-bot);}
+.sheet::-webkit-scrollbar{display:none;}
+.sheet-handle{width:36px;height:4px;background:#e0e0e0;border-radius:2px;margin:10px auto 0;}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;}
+.sheet-title{font-size:19px;font-weight:600;color:var(--text);}
+.sheet-close{width:32px;height:32px;border-radius:50%;background:#f2f4f7;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;color:#888;}
+.sheet-body{padding:8px 18px 16px;}
+.sheet-foot{display:flex;gap:10px;padding:10px 18px calc(14px + var(--safe-bot));border-top:1px solid var(--line);}
+.sheet-foot .sbtn{flex:1;height:52px;border-radius:12px;border:none;font-size:18px;font-weight:600;cursor:pointer;font-family:inherit;}
+.sbtn-cancel{background:#f2f4f7;color:#666;}
+.sbtn-submit{background:var(--green);color:#fff;}
+.sbtn-submit:active{opacity:.85;}
+.sbtn-submit:disabled{opacity:.6;cursor:not-allowed;}
+.sbtn-danger{background:#fce4ec;color:#c62828;}
+.sbtn-danger:active{opacity:.85;}
+
+/* ── 時間選單 ── */
+.time-select-wrap{flex:1;display:flex;align-items:center;gap:6px;}
+.time-select{
+  height:40px;border:1.5px solid #e0e0e0;border-radius:8px;
+  padding:0 6px;font-size:17px;color:var(--text);background:#fff;
+  outline:none;font-family:inherit;cursor:pointer;flex:1;
+}
+.time-select:focus{border-color:var(--green);}
+.time-colon{font-size:18px;font-weight:600;color:var(--sub);}
+
+/* ── 表單 ── */
+.form-section{margin-bottom:18px;}
+.form-section-title{font-size:13px;font-weight:600;color:var(--green);letter-spacing:.5px;margin-bottom:10px;}
+.fitem{display:flex;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);}
+.fitem:last-child{border-bottom:none;}
+.fitem.top{align-items:flex-start;}
+.flabel{font-size:16px;color:var(--sub);width:76px;flex-shrink:0;}
+.req{color:#e53935;font-size:14px;}
+.finput{flex:1;border:none;outline:none;font-size:17px;color:var(--text);background:transparent;font-family:inherit;padding:0;}
+.finput::placeholder{color:#ccc;}
+.finput[readonly]{color:#bbb;}
+.finput-area{flex:1;border:none;outline:none;font-size:17px;color:var(--text);background:transparent;font-family:inherit;height:72px;resize:none;padding:0;line-height:1.6;}
+.finput-area::placeholder{color:#ccc;}
+.tgl-wrap{flex:1;display:flex;gap:8px;}
+.tgl{flex:1;height:44px;border-radius:10px;border:1.5px solid #e0e0e0;background:#f8f8f8;color:#999;font-size:17px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.tgl.on{background:var(--green);color:#fff;border-color:var(--green);}
+
+/* ── 核定區 ── */
+.approve-result-row{display:flex;gap:8px;margin-bottom:12px;}
+.btn-approve{flex:1;height:42px;border-radius:10px;border:none;font-size:16px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .12s;}
+.btn-approve:active{opacity:.8;}
+.btn-ok{background:#e8f5e9;color:#2e7d32;}
+.btn-ok.sel{background:#2e7d32;color:#fff;}
+.btn-ng{background:#fce4ec;color:#c62828;}
+.btn-ng.sel{background:#c62828;color:#fff;}
+.remark-input{width:100%;height:44px;border:1px solid #e8e8e8;border-radius:8px;padding:0 10px;font-size:15px;color:var(--text);background:#fafafa;outline:none;font-family:inherit;}
+.remark-input:focus{border-color:var(--green);}
+
+/* ── 詳情 Sheet ── */
+.detail-item{display:flex;padding:13px 0;border-bottom:1px solid var(--line);}
+.detail-item:last-child{border-bottom:none;}
+.dkey{font-size:15px;color:#bbb;width:76px;flex-shrink:0;}
+.dval{font-size:16px;color:var(--text);flex:1;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ 登入畫面 ══════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">🕐</div>
+      <div class="login-title">未刷卡申請</div>
+      <div class="login-sub">請登入以繼續使用</div>
+    </div>
+    <div class="l-field">
+      <div class="l-label">帳號</div>
+      <input class="l-input" type="text" id="l-account" placeholder="請輸入web2.0帳號"
+             autocomplete="username" autocapitalize="none" autocorrect="off">
+    </div>
+    <div class="l-field">
+      <div class="l-label">密碼</div>
+      <input class="l-input" type="password" id="l-password" placeholder="請輸入密碼"
+             autocomplete="current-password">
+    </div>
+    <button class="l-btn" id="l-btn" onclick="doLogin()">登入</button>
+    <div class="l-error" id="l-error"></div>
+  </div>
+</div>
+
+<!-- ══════════════ 主應用程式 ══════════════ -->
+<div id="app" style="display:none;">
+
+  <!-- 狀態列 -->
+  <div class="status-bar">
+    <span class="sb-time" id="sb-time">09:30</span>
+    <div class="sb-icons"><span>●●●</span><span>WiFi</span><span>🔋</span></div>
+  </div>
+
+  <!-- 導覽列 -->
+  <div class="navbar">
+    <div class="nav-title" id="nav-title">未刷卡申請</div>
+    <div class="nav-right">
+      <span class="nav-name" id="nav-name" onclick="confirmLogout()" style="cursor:pointer;"></span>
+    </div>
+  </div>
+
+  <!-- 捲動內容 -->
+  <div class="scroll-area" id="scroll-area">
+
+    <!-- 頁1：我的申請 -->
+    <div class="page-view active" id="page-mine"></div>
+
+    <!-- 頁2：核定作業（主管才顯示） -->
+    <div class="page-view" id="page-approve">
+      <div id="approve-list"></div>
+    </div>
+
+  </div>
+
+  <!-- Tab Bar -->
+  <div class="tabbar">
+    <div class="tab-item active" id="tab-mine" onclick="switchTab('mine')">
+      <div class="tab-icon">📋</div>
+      <div class="tab-label">我的申請</div>
+    </div>
+    <div class="tab-item" id="tab-approve" onclick="switchTab('approve')" style="display:none;">
+      <div class="tab-icon">✅</div>
+      <div class="tab-label">核定作業</div>
+      <div class="tab-dot" id="tab-dot"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FAB -->
+<button class="fab hidden" id="fab" onclick="openNew()">＋</button>
+
+<!-- ══ 新增表單 Sheet ══ -->
+<div class="overlay" id="ov-form">
+  <div class="sheet" id="sheet-form">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">新增申請</div>
+      <button class="sheet-close" onclick="closeForm()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="form-section">
+        <div class="form-section-title">申請人資訊</div>
+        <div class="fitem"><div class="flabel">申請人</div><input class="finput" id="f-name" readonly></div>
+        <div class="fitem"><div class="flabel">所屬部門</div><input class="finput" id="f-dept" readonly></div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">刷卡資訊</div>
+        <div class="fitem">
+          <div class="flabel">日期 <span class="req">*</span></div>
+          <input type="date" class="finput" id="f-date">
+        </div>
+        <div class="fitem">
+          <div class="flabel">刷卡別 <span class="req">*</span></div>
+          <div class="tgl-wrap">
+            <div class="tgl on" id="tgl-in"  onclick="setTgl(1)">上班</div>
+            <div class="tgl"    id="tgl-out" onclick="setTgl(2)">下班</div>
+          </div>
+        </div>
+        <div class="fitem">
+          <div class="flabel">時間 <span class="req">*</span></div>
+          <div class="time-select-wrap">
+            <select class="time-select" id="f-hour">
+              <option value="">時</option>
+            </select>
+            <span class="time-colon">:</span>
+            <select class="time-select" id="f-min">
+              <option value="">分</option>
+              <option value="00">00</option>
+              <option value="30">30</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">說明</div>
+        <div class="fitem top">
+          <div class="flabel" style="padding-top:2px;">原因 <span class="req">*</span></div>
+          <textarea class="finput-area" id="f-reason" placeholder="請填寫未刷卡原因"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="sbtn sbtn-cancel" onclick="closeForm()">取消</button>
+      <button class="sbtn sbtn-submit" id="f-submit" onclick="submitForm()">送出申請</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 詳情 Sheet ══ -->
+<div class="overlay" id="ov-detail">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">申請詳情</div>
+      <button class="sheet-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="sheet-body"><div id="detail-body"></div></div>
+    <div class="sheet-foot" id="detail-foot">
+      <button class="sbtn sbtn-cancel" style="flex:1;" onclick="closeDetail()">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 主管核定 Sheet ══ -->
+<div class="overlay" id="ov-approve">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">主管核定</div>
+      <button class="sheet-close" onclick="closeApprove()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="approve-info"></div>
+      <div style="margin-top:14px;">
+        <div class="form-section-title" style="margin-bottom:8px;">核定結果</div>
+        <div class="approve-result-row">
+          <button class="btn-approve btn-ok" id="abtn-ok" onclick="setAR('ok')">核准</button>
+          <button class="btn-approve btn-ng" id="abtn-ng" onclick="setAR('ng')">退回</button>
+        </div>
+        <input class="remark-input" id="a-remark" placeholder="備註（選填）">
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="sbtn sbtn-cancel" onclick="closeApprove()">取消</button>
+      <button class="sbtn sbtn-submit" id="a-submit" onclick="submitApprove()">確認送出</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── API Base（相對路徑，與後端同源）────────────────────────────────────────
+const API_BASE = '';
+
+// ── localStorage 安全存取（data: URL 環境下不可用）──────────────────────────
+var _memToken = null;
+function getToken()    { try { return localStorage.getItem('punch_token'); } catch(e) { return _memToken; } }
+function setToken(t)   { try { localStorage.setItem('punch_token', t); }   catch(e) { _memToken = t; } }
+function clearToken()  { try { localStorage.removeItem('punch_token'); }   catch(e) { _memToken = null; } }
+
+
+// ── 狀態 / 刷卡別對應表 ────────────────────────────────────────────────────
+const STATUS_MAP = {
+  0: { label: '待核定',  cls: 'b-wait' },
+  1: { label: '主管核准', cls: 'b-appr' },
+  2: { label: '主管退回', cls: 'b-rej'  },
+  3: { label: '人資完成', cls: 'b-done' },
+  4: { label: '已撤銷',  cls: 'b-rev'  },
+  5: { label: '人資退回', cls: 'b-rej'  },
+};
+const TYPE_MAP = {
+  1: { label: '上班', cls: 'b-in'  },
+  2: { label: '下班', cls: 'b-out' },
+};
+
+function sb(status) {
+  var s = STATUS_MAP[status] || { label: '未知', cls: 'b-wait' };
+  return '<span class="badge ' + s.cls + '">' + s.label + '</span>';
+}
+function tb(type) {
+  var t = TYPE_MAP[type] || { label: '-', cls: 'b-in' };
+  return '<span class="badge ' + t.cls + '">' + t.label + '</span>';
+}
+
+// ── 狀態 ──────────────────────────────────────────────────────────────────
+var cu = null;           // 登入使用者資訊
+var curTab = 'mine';
+var approveFilter = 0;   // 0=待核定, 1=已核准, 2=已退回, 'all'=全部
+var approveTargetId = null;
+var arResult = '';
+var tglV = 1;            // 1=上班, 2=下班
+
+// ── 狀態列時間 ─────────────────────────────────────────────────────────────
+function updateTime() {
+  var now = new Date();
+  var el = document.getElementById('sb-time');
+  if (el) el.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+updateTime();
+setInterval(updateTime, 30000);
+
+// ── API 工具 ───────────────────────────────────────────────────────────────
+async function apiFetch(method, path, body) {
+  var token = getToken();
+  var opts = { method: method, headers: { 'Content-Type': 'application/json' } };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (body)  opts.body = JSON.stringify(body);
+  var res  = await fetch(API_BASE + path, opts);
+  var data = await res.json();
+  if (!res.ok) {
+    var err = new Error(data.error || '請求失敗');
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 登入
+// ════════════════════════════════════════════════════════════════════════════
+async function doLogin() {
+  var account  = document.getElementById('l-account').value.trim();
+  var password = document.getElementById('l-password').value;
+  var errEl    = document.getElementById('l-error');
+  var btn      = document.getElementById('l-btn');
+
+  errEl.style.display = 'none';
+  if (!account || !password) { showLoginError('請輸入帳號與密碼'); return; }
+
+  btn.disabled    = true;
+  btn.textContent = '登入中…';
+
+  try {
+    var data = await apiFetch('POST', '/api/auth/login', { account: account, password: password });
+    setToken(data.token);
+    cu = {
+      account:      data.account,
+      name:         data.name,
+      auth_level:   data.auth_level,
+      dept_id:      data.dept_id      || '',
+      dept_name:    data.dept_name    || '',
+      section_id:   data.section_id   || '',
+      section_name: data.section_name || '',
+    };
+    initApp();
+  } catch(err) {
+    showLoginError(err.message);
+    btn.disabled    = false;
+    btn.textContent = '登入';
+  }
+}
+
+function showLoginError(msg) {
+  var el = document.getElementById('l-error');
+  el.textContent  = msg;
+  el.style.display = 'block';
+}
+
+document.getElementById('l-password').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') doLogin();
+});
+document.getElementById('l-account').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') document.getElementById('l-password').focus();
+});
+
+// ── 自動登入（localStorage 已有 token）────────────────────────────────────
+(function autoLogin() {
+  var token = getToken();
+  if (!token) return;
+  try {
+    var payload = JSON.parse(atob(token.split('.')[1]));
+    if (payload.exp && Date.now() / 1000 > payload.exp) {
+      clearToken();
+      return;
+    }
+    cu = {
+      account:      payload.account,
+      name:         payload.name,
+      auth_level:   payload.auth_level,
+      dept_id:      payload.dept_id      || '',
+      dept_name:    payload.dept_name    || '',
+      section_id:   payload.section_id   || '',
+      section_name: payload.section_name || '',
+    };
+    initApp();
+  } catch(e) {
+    clearToken();
+  }
+})();
+
+// ════════════════════════════════════════════════════════════════════════════
+// 初始化 App
+// ════════════════════════════════════════════════════════════════════════════
+function initApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display          = 'flex';
+  document.getElementById('fab').classList.remove('hidden');
+
+  document.getElementById('nav-name').textContent = cu.name;
+
+  if (cu.auth_level > 35) {
+    document.getElementById('tab-approve').style.display = '';
+  }
+
+  renderPage();
+}
+
+// ── 登出 ──────────────────────────────────────────────────────────────────
+function confirmLogout() {
+  if (confirm('確定要登出嗎？')) doLogout();
+}
+function doLogout() {
+  clearToken();
+  location.reload();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Tab 切換
+// ════════════════════════════════════════════════════════════════════════════
+function switchTab(tab) {
+  curTab = tab;
+  document.getElementById('page-mine').classList.toggle('active', tab === 'mine');
+  document.getElementById('page-approve').classList.toggle('active', tab === 'approve');
+  document.getElementById('tab-mine').classList.toggle('active', tab === 'mine');
+  document.getElementById('tab-approve').classList.toggle('active', tab === 'approve');
+  document.getElementById('fab').classList.toggle('hidden', tab !== 'mine');
+  document.getElementById('nav-title').textContent = tab === 'mine' ? '未刷卡申請' : '核定作業';
+  document.getElementById('scroll-area').scrollTop = 0;
+  if (tab === 'approve') loadApprove();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 我的申請
+// ════════════════════════════════════════════════════════════════════════════
+async function renderPage() {
+  var el = document.getElementById('page-mine');
+  el.innerHTML = loadingHTML();
+
+  try {
+    var now = new Date();
+    var tY  = now.getFullYear(), tM = now.getMonth() + 1;
+    var pM  = tM === 1 ? 12 : tM - 1;
+    var pY  = tM === 1 ? tY - 1 : tY;
+
+    var dateFrom = pY + '-' + pad(pM) + '-01';
+    var dateTo   = tY + '-' + pad(tM) + '-' + new Date(tY, tM, 0).getDate();
+
+    var data = await apiFetch('GET',
+      '/api/punch-apply?date_from=' + dateFrom + '&date_to=' + dateTo + '&page_size=100'
+    );
+
+    var all  = data.data || [];
+    var mine = all.filter(function(r) { return r.emp_no === cu.account; });
+
+    var curKey = tY + '-' + pad(tM);
+    var prvKey = pY + '-' + pad(pM);
+
+    var curList = mine.filter(function(r) { return r.punch_date.slice(0, 7) === curKey; });
+    var prvList = mine.filter(function(r) { return r.punch_date.slice(0, 7) === prvKey; });
+
+    var html = '';
+    html += renderMonth(fmtM(tY, tM), curList);
+    html += renderMonth(fmtM(pY, pM), prvList);
+    el.innerHTML = html;
+
+    updateDot(all);
+  } catch(err) {
+    if (err.status === 401) { doLogout(); return; }
+    el.innerHTML = errorHTML('載入失敗：' + esc(err.message), 'renderPage()');
+  }
+}
+
+function fmtM(y, m) { return y + '年' + pad(m) + '月'; }
+
+function renderMonth(label, list) {
+  var html = '<div class="month-section">';
+  html += '<div class="month-header"><span class="month-title">' + label + '</span>'
+        + '<span class="month-badge">' + list.length + ' 筆</span></div>';
+  if (!list.length) {
+    html += '<div class="empty-month">本月尚無申請記錄</div>';
+  } else {
+    list.forEach(function(r) { html += renderCard(r, false); });
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderCard(r, isApprove) {
+  var footer = isApprove
+    ? '<div class="card-footer">'
+        + '<span class="card-name">' + esc(r.emp_name) + '・' + esc(r.dept_name) + '</span>'
+        + '<div class="card-actions">'
+          + '<button class="btn-ok-sm" onclick="openApproveSheet(' + r.id + ',\'ok\')">核准</button>'
+          + '<button class="btn-ng-sm" onclick="openApproveSheet(' + r.id + ',\'ng\')">退回</button>'
+        + '</div>'
+      + '</div>'
+    : '<div class="card-footer"><span class="card-meta">' + r.created_at.slice(0, 10) + ' 建立</span>'
+      + '<button class="btn-detail" onclick="viewRec(' + r.id + ')">查看詳情</button></div>';
+
+  return '<div class="card-wrap"><div class="rec-card">'
+    + '<div class="card-header">'
+      + '<div class="card-left-top">'
+        + '<div class="card-date">' + r.punch_date + '</div>'
+        + '<div class="card-time-row">' + tb(r.punch_type) + '<span style="font-size:14px;color:#bbb;">' + r.actual_time + '</span></div>'
+      + '</div>'
+      + sb(r.status)
+    + '</div>'
+    + '<div class="card-body"><div class="card-reason">' + esc(r.reason) + '</div></div>'
+    + footer
+    + '</div></div>';
+}
+
+// ── 紅點（待核定部屬筆數）────────────────────────────────────────────────
+function updateDot(allRecs) {
+  var cnt = allRecs.filter(function(r) { return r.status === 0 && r.emp_no !== cu.account; }).length;
+  document.getElementById('tab-dot').classList.toggle('show', cnt > 0);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 核定作業（只顯示待核定）
+// ════════════════════════════════════════════════════════════════════════════
+async function loadApprove() {
+  var listEl = document.getElementById('approve-list');
+  listEl.innerHTML = loadingHTML();
+
+  try {
+    var data = await apiFetch('GET', '/api/punch-apply?status=0&page_size=100');
+    var list = (data.data || []).filter(function(r) { return r.emp_no !== cu.account; });
+
+    var html = '';
+    if (list.length) {
+      html += '<div class="approve-page-head">'
+            + '<span class="approve-page-title">待核定申請</span>'
+            + '<span class="approve-page-badge">' + list.length + ' 筆</span>'
+            + '</div>';
+      list.forEach(function(r) { html += renderCard(r, true); });
+    } else {
+      html = '<div class="empty-approve">'
+           + '<div class="empty-approve-icon">✅</div>'
+           + '<div class="empty-approve-text">目前無待核定申請</div>'
+           + '</div>';
+    }
+    listEl.innerHTML = html;
+  } catch(err) {
+    if (err.status === 401) { doLogout(); return; }
+    listEl.innerHTML = errorHTML('載入失敗：' + esc(err.message), 'loadApprove()');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 新增表單
+// ════════════════════════════════════════════════════════════════════════════
+function setTgl(v) {
+  tglV = v;
+  document.getElementById('tgl-in').classList.toggle('on',  v === 1);
+  document.getElementById('tgl-out').classList.toggle('on', v === 2);
+}
+
+function buildHourOptions() {
+  var sel = document.getElementById('f-hour');
+  if (sel.options.length > 1) return; // 已建立過
+  for (var i = 0; i < 24; i++) {
+    var opt = document.createElement('option');
+    opt.value = pad(i);
+    opt.textContent = pad(i);
+    sel.appendChild(opt);
+  }
+}
+
+function openNew() {
+  tglV = 1;
+  buildHourOptions();
+  var deptDisplay = [cu.dept_name, cu.section_name].filter(Boolean).join(' / ');
+  document.getElementById('f-name').value      = cu.name + '（' + cu.account + '）';
+  document.getElementById('f-dept').value      = deptDisplay;
+  var dateEl = document.getElementById('f-date');
+  dateEl.max   = todayTW();
+  dateEl.value = todayTW();
+  document.getElementById('f-hour').value      = '';
+  document.getElementById('f-min').value       = '';
+  document.getElementById('f-reason').value    = '';
+  document.getElementById('f-submit').disabled    = false;
+  document.getElementById('f-submit').textContent = '送出申請';
+  setTgl(1);
+  document.getElementById('ov-form').classList.add('open');
+  document.getElementById('sheet-form').scrollTop = 0;
+}
+
+function closeForm() { document.getElementById('ov-form').classList.remove('open'); }
+
+async function submitForm() {
+  var date   = document.getElementById('f-date').value;
+  var hour   = document.getElementById('f-hour').value;
+  var min    = document.getElementById('f-min').value;
+  var time   = (hour !== '' && min !== '') ? hour + ':' + min : '';
+  var reason = document.getElementById('f-reason').value.trim();
+  if (!date || !time || !reason) { alert('請填寫所有必填欄位'); return; }
+
+  var btn = document.getElementById('f-submit');
+  btn.disabled    = true;
+  btn.textContent = '送出中…';
+
+  try {
+    await apiFetch('POST', '/api/punch-apply', {
+      punch_date:  date,
+      punch_type:  tglV,
+      actual_time: time,
+      reason:      reason,
+    });
+    closeForm();
+    renderPage();
+    document.getElementById('scroll-area').scrollTop = 0;
+  } catch(err) {
+    alert('送出失敗：' + err.message);
+    btn.disabled    = false;
+    btn.textContent = '送出申請';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 詳情 + 撤銷
+// ════════════════════════════════════════════════════════════════════════════
+async function viewRec(id) {
+  try {
+    var data = await apiFetch('GET', '/api/punch-apply/' + id);
+    var r = data.data;
+
+    var h = '';
+    h += di('申請編號', '<span style="font-size:15px;color:#888;">' + esc(r.apply_no) + '</span>');
+    h += di('未刷卡日期', r.punch_date);
+    h += di('刷卡別', tb(r.punch_type));
+    h += di('實際時間', r.actual_time);
+    h += di('原因', esc(r.reason));
+    h += di('狀態', sb(r.status));
+    if (r.approve_remark) h += di('主管意見', esc(r.approve_remark));
+    if (r.hr_remark)      h += di('人資備註', esc(r.hr_remark));
+    h += di('建立時間', '<span style="font-size:15px;color:#888;">' + r.created_at + '</span>');
+
+    document.getElementById('detail-body').innerHTML = h;
+
+    // 撤銷按鈕：待核定 + 本人才顯示
+    var foot = document.getElementById('detail-foot');
+    if (r.status === 0 && r.emp_no === cu.account) {
+      foot.innerHTML =
+        '<button class="sbtn sbtn-danger" onclick="revokeRec(' + r.id + ')">撤銷申請</button>'
+        + '<button class="sbtn sbtn-cancel" onclick="closeDetail()">關閉</button>';
+    } else {
+      foot.innerHTML = '<button class="sbtn sbtn-cancel" style="flex:1;" onclick="closeDetail()">關閉</button>';
+    }
+
+    document.getElementById('ov-detail').classList.add('open');
+  } catch(err) {
+    alert('載入失敗：' + err.message);
+  }
+}
+
+async function revokeRec(id) {
+  if (!confirm('確定要撤銷這筆申請嗎？')) return;
+  try {
+    await apiFetch('PATCH', '/api/punch-apply/' + id + '/revoke');
+    closeDetail();
+    renderPage();
+  } catch(err) {
+    alert('撤銷失敗：' + err.message);
+  }
+}
+
+function closeDetail() { document.getElementById('ov-detail').classList.remove('open'); }
+
+// ════════════════════════════════════════════════════════════════════════════
+// 主管核定
+// ════════════════════════════════════════════════════════════════════════════
+function setAR(v) {
+  arResult = v;
+  document.getElementById('abtn-ok').classList.toggle('sel', v === 'ok');
+  document.getElementById('abtn-ng').classList.toggle('sel', v === 'ng');
+}
+
+async function openApproveSheet(id, preSelect) {
+  approveTargetId = id;
+  arResult = preSelect || '';
+  document.getElementById('abtn-ok').classList.toggle('sel', arResult === 'ok');
+  document.getElementById('abtn-ng').classList.toggle('sel', arResult === 'ng');
+  document.getElementById('a-remark').value       = '';
+  document.getElementById('a-submit').disabled    = false;
+  document.getElementById('a-submit').textContent = '確認送出';
+
+  try {
+    var data = await apiFetch('GET', '/api/punch-apply/' + id);
+    var r = data.data;
+    var h = '';
+    h += di('申請人',    esc(r.emp_name) + '（' + esc(r.dept_name) + '）');
+    h += di('未刷卡日期', r.punch_date + ' ' + tb(r.punch_type));
+    h += di('實際時間',   r.actual_time);
+    h += di('原因',       esc(r.reason));
+    document.getElementById('approve-info').innerHTML = h;
+    document.getElementById('ov-approve').classList.add('open');
+  } catch(err) {
+    alert('載入失敗：' + err.message);
+  }
+}
+
+function closeApprove() { document.getElementById('ov-approve').classList.remove('open'); }
+
+async function submitApprove() {
+  if (!arResult) { alert('請選擇核定結果'); return; }
+
+  var btn = document.getElementById('a-submit');
+  btn.disabled    = true;
+  btn.textContent = '送出中…';
+
+  try {
+    await apiFetch('PATCH', '/api/punch-apply/' + approveTargetId + '/approve', {
+      result: arResult === 'ok' ? 'approve' : 'reject',
+      remark: document.getElementById('a-remark').value,
+    });
+    closeApprove();
+    loadApprove();
+    refreshDot();
+  } catch(err) {
+    alert('核定失敗：' + err.message);
+    btn.disabled    = false;
+    btn.textContent = '確認送出';
+  }
+}
+
+async function refreshDot() {
+  try {
+    var data = await apiFetch('GET', '/api/punch-apply?status=0&page_size=100');
+    updateDot(data.data || []);
+  } catch(e) { /* ignore */ }
+}
+
+// ── 工具函式 ──────────────────────────────────────────────────────────────
+function di(key, val) {
+  return '<div class="detail-item"><div class="dkey">' + key + '</div><div class="dval">' + val + '</div></div>';
+}
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+function todayTW() {
+  return new Date().toLocaleDateString('sv', { timeZone: 'Asia/Taipei' });
+}
+function todayStr() { return todayTW(); }
+function loadingHTML() {
+  return '<div class="loading-wrap"><div class="loading-spinner"></div><div class="loading-text">載入中…</div></div>';
+}
+function errorHTML(msg, retryFn) {
+  return '<div class="error-wrap"><div class="error-icon">⚠️</div>'
+       + '<div class="error-text">' + msg + '</div>'
+       + '<button class="btn-retry" onclick="' + retryFn + '">重試</button></div>';
+}
+
+// ── 點擊遮罩關閉 ──────────────────────────────────────────────────────────
+['ov-form', 'ov-detail', 'ov-approve'].forEach(function(id) {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+</script>
+</body>
+</html>
